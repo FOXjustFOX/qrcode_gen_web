@@ -477,6 +477,25 @@ async function drawSvgToCanvas(
 // 9. DOWNLOAD / COPY LOGIC
 // --------------------------------------------------------------------
 
+// Crops the current QR code from the main canvas, accounting for rotation and device pixel ratio.
+function getCroppedCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const rad = (parseFloat(rotationRange.value) || 0) * Math.PI / 180;
+
+    // QR side on the canvas (CSS px), and its rotated bounding box
+    const side = displaySize / Math.SQRT2;
+    const box = side * (Math.abs(Math.cos(rad)) + Math.abs(Math.sin(rad)));
+
+    const sx = (displaySize - box) / 2 * dpr;
+    const sy = sx;
+    const sw = box * dpr;
+
+    const out = document.createElement("canvas");
+    out.width = out.height = Math.round(sw);
+    out.getContext("2d").drawImage(qrCanvas, sx, sy, sw, sw, 0, 0, out.width, out.height);
+    return out;
+}
+
 /**
  * Downloads the current displayed QR code from the main canvas as a PNG file.
  * The filename is based on the current text input.
@@ -484,7 +503,7 @@ async function drawSvgToCanvas(
 function downloadQRCode() {
     const link = document.createElement("a");
     link.download = `${textInput.value.trim()}_QR_Code.png`;
-    link.href = qrCanvas.toDataURL("image/png");
+    link.href = getCroppedCanvas().toDataURL("image/png");
     link.click();
 
     // Indicate success (swap icon)
@@ -561,8 +580,7 @@ function downloadQRCodeAsSVG() {
     const expandedSize = Math.ceil(baseSize * expansionFactor);
 
     // Add padding around the QR code (10% of base size)
-    const paddingSize = baseSize * 0.1;
-    const size = expandedSize + paddingSize * 2;
+    const size = expandedSize;
 
     // Center point of the SVG
     const centerX = size / 2;
@@ -693,8 +711,7 @@ function copyQRCodeAsSVG() {
     const expandedSize = Math.ceil(baseSize * expansionFactor);
 
     // Add padding around the QR code (10% of base size)
-    const paddingSize = baseSize * 0.1;
-    const size = expandedSize + paddingSize * 2;
+    const size = expandedSize;
 
     // Center point of the SVG
     const centerX = size / 2;
