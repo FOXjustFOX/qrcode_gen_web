@@ -477,6 +477,32 @@ async function drawSvgToCanvas(
 // 9. DOWNLOAD / COPY LOGIC
 // --------------------------------------------------------------------
 
+// Crops the current QR code from the main canvas, accounting for rotation and actual canvas DPR scale.
+function getCroppedCanvas() {
+    if (!displaySize || !qrCanvas.width) {
+        return qrCanvas;
+    }
+
+    const scale = qrCanvas.width / displaySize;
+    const rad = (parseFloat(rotationRange.value) || 0) * Math.PI / 180;
+
+    // QR side on the canvas (CSS px), and its rotated bounding box
+    const side = displaySize / Math.SQRT2;
+    const box = Math.min(
+        side * (Math.abs(Math.cos(rad)) + Math.abs(Math.sin(rad))),
+        displaySize
+    );
+
+    const sx = Math.max(0, Math.floor(((displaySize - box) / 2) * scale));
+    const sy = sx;
+    const sw = Math.min(Math.ceil(box * scale), qrCanvas.width - sx);
+
+    const out = document.createElement("canvas");
+    out.width = out.height = sw;
+    out.getContext("2d").drawImage(qrCanvas, sx, sy, sw, sw, 0, 0, out.width, out.height);
+    return out;
+}
+
 /**
  * Downloads the current displayed QR code from the main canvas as a PNG file.
  * The filename is based on the current text input.
@@ -484,7 +510,7 @@ async function drawSvgToCanvas(
 function downloadQRCode() {
     const link = document.createElement("a");
     link.download = `${textInput.value.trim()}_QR_Code.png`;
-    link.href = qrCanvas.toDataURL("image/png");
+    link.href = getCroppedCanvas().toDataURL("image/png");
     link.click();
 
     // Indicate success (swap icon)
@@ -500,7 +526,7 @@ async function copyQRCode() {
     try {
         // Turn the canvas data into blob
         const blob = await new Promise((resolve, reject) => {
-                qrCanvas.toBlob((blob) => {
+            getCroppedCanvas().toBlob((blob) => {
                 if (!blob) {
                     reject(new Error("blob generation failed"));
                     return;
@@ -560,9 +586,8 @@ function downloadQRCodeAsSVG() {
     // Expanded size to prevent cutoff during rotation
     const expandedSize = Math.ceil(baseSize * expansionFactor);
 
-    // Add padding around the QR code (10% of base size)
-    const paddingSize = baseSize * 0.1;
-    const size = expandedSize + paddingSize * 2;
+    // Final SVG size without extra outer padding (quiet zone is handled by marginPx)
+    const size = expandedSize;
 
     // Center point of the SVG
     const centerX = size / 2;
@@ -692,9 +717,8 @@ function copyQRCodeAsSVG() {
     // Expanded size to prevent cutoff during rotation
     const expandedSize = Math.ceil(baseSize * expansionFactor);
 
-    // Add padding around the QR code (10% of base size)
-    const paddingSize = baseSize * 0.1;
-    const size = expandedSize + paddingSize * 2;
+    // Final SVG size without extra outer padding (quiet zone is handled by marginPx)
+    const size = expandedSize;
 
     // Center point of the SVG
     const centerX = size / 2;
